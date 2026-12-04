@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.uv-cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment & Secrets
+.env
+.streamlit/secrets.toml
+*.pem
+*.key
+.uv-cache/
+
+# Local runtime DB / generated artifacts (keep sample schema/seed scripts)
+data/*.db
+data/*.sqlite
+data/.pii_pepper
+data/*.db-shm
+data/*.db-wal
+models/*.joblib
+reports/*.csv
+reports/*.txt
+reports/*.html
+
+# OS
+.DS_Store
+Thumbs.db

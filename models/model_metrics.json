@@ -1,0 +1,122 @@
+{
+  "selected_model": "Logistic Regression",
+  "dataset_total_rows": 2400,
+  "train_rows": 1920,
+  "test_rows": 480,
+  "train_fraud_rate": 0.2182,
+  "test_fraud_rate": 0.2396,
+  "cv_comparison": [
+    {
+      "model_name": "Logistic Regression",
+      "cv_precision": 0.2992,
+      "cv_recall": 0.5467,
+      "cv_f1": 0.3864,
+      "cv_roc_auc": 0.6356,
+      "cv_pr_auc": 0.3645
+    },
+    {
+      "model_name": "Random Forest",
+      "cv_precision": 0.3207,
+      "cv_recall": 0.3533,
+      "cv_f1": 0.3361,
+      "cv_roc_auc": 0.6326,
+      "cv_pr_auc": 0.338
+    },
+    {
+      "model_name": "HistGradientBoosting",
+      "cv_precision": 0.317,
+      "cv_recall": 0.4488,
+      "cv_f1": 0.3712,
+      "cv_roc_auc": 0.6191,
+      "cv_pr_auc": 0.327
+    }
+  ],
+  "held_out_metrics": {
+    "accuracy": 0.6438,
+    "precision": 0.3542,
+    "recall": 0.5913,
+    "f1_score": 0.443,
+    "roc_auc": 0.6934,
+    "pr_auc": 0.4559,
+    "train_f1_score": 0.4308,
+    "generalization_gap_f1": -0.0122,
+    "confusion_matrix": {
+      "tn": 241,
+      "fp": 124,
+      "fn": 47,
+      "tp": 68
+    }
+  },
+  "financial_cost_analysis": {
+    "fp_count": 124,
+    "fn_count": 47,
+    "tp_count": 68,
+    "fp_cost_per_case": 18.0,
+    "total_false_positive_cost": 2232.0,
+    "total_false_negative_loss": 29863.9,
+    "prevented_fraud_loss": 39909.2,
+    "net_savings": 37677.2
+  },
+  "threshold_analysis": [
+    {
+      "threshold": 0.35,
+      "precision": 0.2803,
+      "recall": 0.9043,
+      "f1_score": 0.428,
+      "fp_count": 267,
+      "fn_count": 11,
+      "total_fp_cost": 4806.0,
+      "total_fn_loss": 2841.55,
+      "net_savings": 62125.55
+    },
+    {
+      "threshold": 0.45,
+      "precision": 0.332,
+      "recall": 0.713,
+      "f1_score": 0.453,
+      "fp_count": 165,
+      "fn_count": 33,
+      "total_fp_cost": 2970.0,
+      "total_fn_loss": 18700.0,
+      "net_savings": 48103.1
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.3542,
+      "recall": 0.5913,
+      "f1_score": 0.443,
+      "fp_count": 124,
+      "fn_count": 47,
+      "total_fp_cost": 2232.0,
+      "total_fn_loss": 29863.9,
+      "net_savings": 37677.2
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.4563,
+      "recall": 0.4087,
+      "f1_score": 0.4312,
+      "fp_count": 56,
+      "fn_count": 68,
+      "total_fp_cost": 1008.0,
+      "total_fn_loss": 36510.05,
+      "net_savings": 32255.05
+    },
+    {
+      "threshold": 0.7,
+      "precision": 0.5882,
+      "recall": 0.2609,
+      "f1_score": 0.3614,
+      "fp_count": 21,
+      "fn_count": 85,
+      "total_fp_cost": 378.0,
+      "total_fn_loss": 46942.1,
+      "net_savings": 22453.0
+    }
+  ],
+  "honest_notes": [
+    "Model trained and evaluated on a synthetic e-commerce return dataset with temporal holdout (80/20).",
+    "Customer historical features are strictly causal (computed prior to each request) to prevent data leakage.",
+    "False positives incur customer friction and manual review overhead; threshold tuning balances precision vs recall."
+  ]
+}
