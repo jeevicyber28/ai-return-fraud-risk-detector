@@ -127,3 +127,4 @@ The SQLite database, local pseudonymization key, virtual environment, and serial
 - Raw email and raw IDs are not persisted for live requests. Email is masked; IDs are keyed pseudonyms. The pseudonymization secret is an environment variable and must remain stable for history matching.
 - CSV exports neutralize spreadsheet formula prefixes.
 - Synthetic example IDs and emails are fake. Do not put real customer data into the demo database without a deployment-specific security review, encryption/backup plan, access policy, and retention schedule.
+learn grow and perform
