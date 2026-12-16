@@ -22,6 +22,8 @@ def test_password_hashing_and_verification():
 def test_pii_masking_and_pseudonymization():
     assert mask_email("jeevicyber28@gmail.com") == "j**********8@gmail.com"
     assert mask_identifier("CUST-10459") == "******0459"
+    assert mask_identifier("ab") == "***"
+    assert mask_identifier("1234") == "****"
     p1 = pseudonymize_pii("User@Example.com")
     p2 = pseudonymize_pii("user@example.com")
     assert p1 == p2

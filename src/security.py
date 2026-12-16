@@ -86,7 +86,12 @@ def mask_email(email: str) -> str:
 
 
 def mask_identifier(identifier: str, visible_tail: int = 4) -> str:
-    return "*" * max(3, len(identifier) - visible_tail) + identifier[-visible_tail:]
+    if not isinstance(identifier, str):
+        return "***"
+    cleaned = identifier.strip()
+    if visible_tail <= 0 or len(cleaned) <= visible_tail:
+        return "*" * max(3, len(cleaned))
+    return "*" * max(3, len(cleaned) - visible_tail) + cleaned[-visible_tail:]
 
 
 def sanitize_text(value: str, max_len: int = 240) -> str:

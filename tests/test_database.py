@@ -59,3 +59,12 @@ def test_database_auth_upsert_and_review(tmp_path: Path):
     actions = [entry["action"] for entry in logs]
     assert "REVIEW_DECISION_UPDATED" in actions
     assert "LOGIN_FAILED" in actions
+
+
+def test_database_closes_sqlite_handles_cleanly(tmp_path: Path):
+    db_file = tmp_path / "cleanup.db"
+    db = FraudDatabase(db_path=db_file)
+    db.create_user("analyst1", "Analyst@Pass2026", role="analyst")
+    assert db.user_count() == 1
+    db_file.unlink()
+    assert not db_file.exists()

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -26,8 +28,17 @@ class FraudDatabase:
         conn.execute("PRAGMA journal_mode = WAL")
         return conn
 
+    @contextmanager
+    def _session(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connect()
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
     def _initialize(self) -> None:
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS users (
                     username TEXT PRIMARY KEY,
@@ -81,7 +92,7 @@ class FraudDatabase:
             """)
 
     def user_count(self) -> int:
-        with self._connect() as conn:
+        with self._session() as conn:
             return int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
 
     def create_user(self, username: str, password: str, role: str = "admin", full_name: str = "Risk Administrator") -> None:
@@ -91,12 +102,12 @@ class FraudDatabase:
         if role not in ("admin", "analyst"):
             raise ValueError("Role must be admin or analyst.")
         password_hash = hash_password(password)
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.execute("INSERT INTO users(username, full_name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
                          (username, sanitize_text(full_name, 80) or username, role, password_hash, _now()))
 
     def authenticate_user(self, username: str, password: str) -> dict[str, str] | None:
-        with self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute("SELECT username, full_name, role, password_hash FROM users WHERE username=?",
                                (username.strip().lower(),)).fetchone()
         if not row or not verify_password(password, row["password_hash"]):
@@ -144,7 +155,7 @@ class FraudDatabase:
         columns = list(row)
         placeholders = ",".join("?" for _ in columns)
         updates = ",".join(f"{c}=excluded.{c}" for c in columns if c != "order_id")
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.execute(f"INSERT INTO returns ({','.join(columns)}) VALUES ({placeholders}) ON CONFLICT(order_id) DO UPDATE SET {updates}",
                          [row[c] for c in columns])
 
@@ -154,7 +165,7 @@ class FraudDatabase:
             return 0
         columns = list(rows[0])
         inserted = 0
-        with self._connect() as conn:
+        with self._session() as conn:
             if conn.execute("SELECT 1 FROM returns LIMIT 1").fetchone():
                 return 0
             sql = f"INSERT OR IGNORE INTO returns ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})"
@@ -164,12 +175,12 @@ class FraudDatabase:
         return inserted
 
     def fetch_all_returns(self) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute("SELECT * FROM returns ORDER BY request_timestamp DESC, order_id DESC").fetchall()
         return [dict(row) for row in rows]
 
     def fetch_customer_history(self, customer_id: str) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute("SELECT * FROM returns WHERE customer_id=? ORDER BY request_timestamp DESC",
                                 (customer_id,)).fetchall()
         return [dict(row) for row in rows]
@@ -185,7 +196,7 @@ class FraudDatabase:
             query += " AND review_status=?"
             params.append(status_filter)
         query += " ORDER BY fraud_probability DESC, request_timestamp DESC"
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -194,7 +205,7 @@ class FraudDatabase:
             return False
         clean_notes = sanitize_text(notes, 400)
         now = _now()
-        with self._connect() as conn:
+        with self._session() as conn:
             cur = conn.execute("UPDATE returns SET review_status=?, reviewer_notes=?, reviewed_by=?, reviewed_at=? WHERE order_id=?",
                                (new_status, clean_notes, reviewer, now, order_id))
             if not cur.rowcount:
@@ -206,12 +217,12 @@ class FraudDatabase:
         safe_order_id = sanitize_text(order_id or "", 80)
         if safe_order_id and not re.fullmatch(r"ORD-[A-F0-9]{12}", safe_order_id):
             safe_order_id = pseudonymize_id(safe_order_id, "ORD")
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.execute("INSERT INTO audit_logs(event_timestamp, actor, action, order_id, details) VALUES (?, ?, ?, ?, ?)",
                          (_now(), sanitize_text(actor, 80), sanitize_text(action, 80), safe_order_id, sanitize_text(details, 500)))
 
     def fetch_audit_logs(self, limit: int = 120) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute("SELECT event_timestamp, actor, action, order_id, details FROM audit_logs ORDER BY id DESC LIMIT ?",
                                 (max(1, min(int(limit), 1000)),)).fetchall()
         return [dict(row) for row in rows]
