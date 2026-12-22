@@ -43,6 +43,8 @@ def classify_risk_tier(probability: float) -> str:
 
 
 def _format_value(feature: str, val: Any) -> str:
+    if pd.isna(val):
+        return "N/A"
     if feature in (
         "shipping_address_mismatch",
         "receipt_provided",
@@ -69,6 +71,7 @@ def score_and_explain_request(
     top_k: int = 5,
 ) -> dict[str, Any]:
     """Score a validated return request and compute per-feature probability contributions."""
+    top_k = max(1, int(top_k))
     pipeline = model_bundle["pipeline"]
     baseline = model_bundle["baseline_reference"]
 
