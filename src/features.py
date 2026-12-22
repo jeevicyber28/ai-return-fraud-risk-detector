@@ -36,6 +36,9 @@ ALL_MODEL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     """Compute deterministic pre-request behavioral features from validated return data."""
+    if df.empty:
+        return pd.DataFrame(columns=ALL_MODEL_FEATURES)
+
     out = df.copy()
 
     prior_orders = out["prior_orders_count"].clip(lower=1)
