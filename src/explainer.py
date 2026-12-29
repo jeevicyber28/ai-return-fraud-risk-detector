@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import pandas as pd
@@ -35,6 +36,8 @@ FEATURE_LABELS = {
 
 
 def classify_risk_tier(probability: float) -> str:
+    if isinstance(probability, bool) or not math.isfinite(probability):
+        raise ValueError("probability must be a finite number.")
     if probability < LOW_RISK_MAX:
         return "Low"
     if probability < MEDIUM_RISK_MAX:
@@ -79,7 +82,6 @@ def score_and_explain_request(
     feat_df = engineer_features(raw_df)
     base_prob = float(pipeline.predict_proba(feat_df)[0, 1])
 
-    # Build perturbation batch replacing one feature at a time with training baseline
     perturbed_rows: list[dict[str, Any]] = []
     row_dict = feat_df.iloc[0].to_dict()
     for col in ALL_MODEL_FEATURES:
@@ -129,15 +131,20 @@ def batch_score_dataframe(
     model_bundle: dict[str, Any],
 ) -> pd.DataFrame:
     """Score a DataFrame of return records efficiently and attach risk tiers + summary drivers."""
+    scored = df.copy()
+    if df.empty:
+        scored["fraud_probability"] = pd.Series(dtype=float)
+        scored["risk_level"] = pd.Series(dtype=str)
+        scored["top_risk_factors"] = pd.Series(dtype=str)
+        return scored
+
     pipeline = model_bundle["pipeline"]
     feat_df = engineer_features(df)
     probs = pipeline.predict_proba(feat_df)[:, 1]
 
-    scored = df.copy()
     scored["fraud_probability"] = [round(float(p), 4) for p in probs]
     scored["risk_level"] = [classify_risk_tier(float(p)) for p in probs]
 
-    # Concise interpretable behavioral summary for table rows
     reasons = []
     for _, row in feat_df.iterrows():
         flags = []
