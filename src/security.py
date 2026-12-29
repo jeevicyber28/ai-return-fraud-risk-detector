@@ -10,13 +10,14 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
-from src.config import ITEM_CONDITIONS, PAYMENT_METHODS, PRODUCT_CATEGORIES, RETURN_REASONS, REVIEW_STATUSES
-from src.config import DATA_DIR
+from src.config import DATA_DIR, ITEM_CONDITIONS, PAYMENT_METHODS, PRODUCT_CATEGORIES, RETURN_REASONS, REVIEW_STATUSES
 
 EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,128}\.[A-Za-z]{2,16}$")
 ID_REGEX = re.compile(r"^[A-Za-z0-9_-]{3,40}$")
-DANGEROUS_CSV_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+DANGEROUS_CSV_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 PBKDF2_ITERATIONS = 310_000
+MIN_PBKDF2_ITERATIONS = 10_000
+MAX_PBKDF2_ITERATIONS = 2_000_000
 
 
 @dataclass(frozen=True)
@@ -36,10 +37,15 @@ def hash_password(password: str, salt: bytes | None = None) -> str:
 
 def verify_password(password: str, stored_hash: str) -> bool:
     try:
-        scheme, iterations, salt_hex, digest_hex = stored_hash.split("$", 3)
+        if not isinstance(password, str) or not isinstance(stored_hash, str):
+            return False
+        scheme, iterations_str, salt_hex, digest_hex = stored_hash.split("$", 3)
         if scheme != "pbkdf2_sha256":
             return False
-        candidate = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(iterations))
+        iterations = int(iterations_str)
+        if not (MIN_PBKDF2_ITERATIONS <= iterations <= MAX_PBKDF2_ITERATIONS):
+            return False
+        candidate = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), iterations)
         return hmac.compare_digest(candidate, bytes.fromhex(digest_hex))
     except (ValueError, TypeError, AttributeError):
         return False
@@ -75,7 +81,7 @@ def pseudonymize_id(value: str, kind: str) -> str:
 
 
 def mask_email(email: str) -> str:
-    if "@" not in email:
+    if not isinstance(email, str) or "@" not in email:
         return "***"
     local, domain = email.split("@", 1)
     if len(local) <= 2:
@@ -102,8 +108,10 @@ def sanitize_text(value: str, max_len: int = 240) -> str:
 
 
 def sanitize_csv_cell(value: Any) -> Any:
-    if isinstance(value, str) and value.startswith(DANGEROUS_CSV_PREFIXES):
-        return "'" + value
+    if isinstance(value, str):
+        stripped_leading = value.lstrip(" ")
+        if value.startswith(DANGEROUS_CSV_PREFIXES) or stripped_leading.startswith(DANGEROUS_CSV_PREFIXES):
+            return "'" + value
     return value
 
 
