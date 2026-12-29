@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import sqlite3
 from collections.abc import Iterator
@@ -96,6 +95,8 @@ class FraudDatabase:
             return int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
 
     def create_user(self, username: str, password: str, role: str = "admin", full_name: str = "Risk Administrator") -> None:
+        if not isinstance(username, str):
+            raise ValueError("Username must be a string.")
         username = username.strip().lower()
         if not username or len(username) > 40 or not username.replace("_", "").replace("-", "").isalnum():
             raise ValueError("Username must contain only letters, numbers, underscores, or hyphens.")
@@ -106,19 +107,22 @@ class FraudDatabase:
             conn.execute("INSERT INTO users(username, full_name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
                          (username, sanitize_text(full_name, 80) or username, role, password_hash, _now()))
 
-    def authenticate_user(self, username: str, password: str) -> dict[str, str] | None:
+    def authenticate_user(self, username: str | None, password: str | None) -> dict[str, str] | None:
+        clean_user = username.strip().lower() if isinstance(username, str) else ""
+        if not clean_user or not isinstance(password, str):
+            self.log_audit(clean_user or "unknown", "LOGIN_FAILED", None, "Authentication rejected")
+            return None
         with self._session() as conn:
             row = conn.execute("SELECT username, full_name, role, password_hash FROM users WHERE username=?",
-                               (username.strip().lower(),)).fetchone()
+                               (clean_user,)).fetchone()
         if not row or not verify_password(password, row["password_hash"]):
-            self.log_audit(username, "LOGIN_FAILED", None, "Authentication rejected")
+            self.log_audit(clean_user, "LOGIN_FAILED", None, "Authentication rejected")
             return None
         return {"username": row["username"], "full_name": row["full_name"], "role": row["role"]}
 
     @staticmethod
     def _clean_record(record: dict[str, Any], synthetic: bool = False) -> dict[str, Any]:
         row = dict(record)
-        # Synthetic seed rows have known demo IDs. Hash them before writing to the same tables.
         if synthetic:
             row["order_id"] = pseudonymize_id(str(row.get("order_id", "")), "ORD")
             row["customer_id"] = pseudonymize_id(str(row.get("customer_id", "")), "CUS")

@@ -12,6 +12,11 @@ import pandas as pd
 from src.security import sanitize_csv_cell
 
 
+def _escape_md_cell(value: Any) -> str:
+    text = str("" if value is None else value)
+    return text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ").replace("|", r"\|")
+
+
 def generate_csv_export(records: list[dict[str, Any]]) -> bytes:
     """Export return fraud records to CSV with masked PII and spreadsheet injection neutralization."""
     export_cols = [
@@ -95,9 +100,9 @@ def generate_markdown_report(
         )
         for _, r in top_flagged.iterrows():
             lines.append(
-                f"| {r['order_id']} | {r['customer_id']} | {r['product_category']} | "
+                f"| {_escape_md_cell(r['order_id'])} | {_escape_md_cell(r['customer_id'])} | {_escape_md_cell(r['product_category'])} | "
                 f"${float(r['order_amount']):,.2f} | {float(r['fraud_probability']):.1%} | "
-                f"{r['risk_level']} | {r['review_status']} | {r.get('top_risk_factors', '')} |"
+                f"{_escape_md_cell(r['risk_level'])} | {_escape_md_cell(r['review_status'])} | {_escape_md_cell(r.get('top_risk_factors', ''))} |"
             )
 
     return "\n".join(lines)
